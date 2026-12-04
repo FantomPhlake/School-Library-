@@ -1,0 +1,961 @@
+<!DOCTYPE html>
+<html lang="en" data-bs-theme="light" data-density="comfortable" data-nav="solid" data-menu="list">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Library Issue &amp; Reservation System: web edition</title>
+<!-- Bootstrap 5.3 via CDN. For offline use, download the two Bootstrap files and change these URLs. -->
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Source+Serif+4:wght@600;700&display=swap" rel="stylesheet">
+<style>
+/* ============ CUSTOMISATION: design tokens. Edit here, or use the Customize panel in the app ============ */
+:root{
+  --brand:#1f5f8b; --brand-rgb:31,95,139;
+  --radius:.65rem;
+  --font-body:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;
+  --font-head:"Source Serif 4",Georgia,serif;
+  --font-mono:"JetBrains Mono",ui-monospace,Consolas,monospace;
+  --paper:color-mix(in srgb,var(--brand) 7%,#f6f8fa);
+  --surface:#fff;
+  --line:color-mix(in srgb,var(--brand) 14%,#dde3ea);
+  --bs-primary:var(--brand); --bs-primary-rgb:var(--brand-rgb);
+  --bs-link-color:var(--brand); --bs-link-hover-color:color-mix(in srgb,var(--brand) 80%,#000);
+  --bs-border-radius:var(--radius); --bs-border-radius-lg:calc(var(--radius)*1.3); --bs-border-radius-sm:calc(var(--radius)*.6);
+  --bs-body-font-family:var(--font-body);
+}
+[data-bs-theme=dark]{
+  --paper:color-mix(in srgb,var(--brand) 9%,#0b1015); --surface:#161e27;
+  --line:color-mix(in srgb,var(--brand) 22%,#2a3541);
+  --bs-link-color:color-mix(in srgb,var(--brand) 55%,#fff); --bs-link-hover-color:color-mix(in srgb,var(--brand) 40%,#fff);
+}
+body{background:var(--paper);min-height:100vh}
+h1,h2,h3,.display-font{font-family:var(--font-head);letter-spacing:-.01em}
+.mono{font-family:var(--font-mono);font-size:.9em}
+.btn-primary{--bs-btn-bg:var(--brand);--bs-btn-border-color:var(--brand);--bs-btn-hover-bg:color-mix(in srgb,var(--brand) 86%,#000);--bs-btn-hover-border-color:color-mix(in srgb,var(--brand) 86%,#000);--bs-btn-active-bg:color-mix(in srgb,var(--brand) 76%,#000);--bs-btn-disabled-bg:var(--brand);--bs-btn-disabled-border-color:var(--brand)}
+.btn-outline-primary{--bs-btn-color:var(--bs-link-color);--bs-btn-border-color:var(--brand);--bs-btn-hover-bg:var(--brand);--bs-btn-hover-border-color:var(--brand);--bs-btn-active-bg:var(--brand)}
+.card{background:var(--surface);border:1px solid var(--line);box-shadow:0 1px 2px rgba(0,0,0,.04),0 10px 28px -14px rgba(0,0,0,.18)}
+.modal-content,.offcanvas{background:var(--surface)}
+.text-bg-primary{background-color:var(--brand)!important}
+
+/* top bar (three styles) */
+.topbar{background:var(--brand);color:#fff;border-bottom:1px solid rgba(255,255,255,.14)}
+[data-nav=glass] .topbar{position:sticky;top:0;z-index:1020;background:color-mix(in srgb,var(--brand) 74%,transparent);backdrop-filter:blur(12px)}
+[data-nav=light] .topbar{background:var(--surface);color:var(--bs-body-color);border-bottom:1px solid var(--line)}
+.tb-btn{background:transparent;color:inherit;border:1px solid currentColor;opacity:.9}
+.tb-btn:hover{opacity:1;background:rgba(127,127,127,.18);color:inherit}
+.chip{display:inline-flex;align-items:center;gap:.4rem;padding:.25rem .65rem;border-radius:999px;background:rgba(127,127,127,.18);font-size:.85rem}
+.meter{height:4px;background:rgba(127,127,127,.25);border-radius:4px;overflow:hidden;min-width:7rem}
+.meter>i{display:block;height:100%;background:#7bd88f;transition:width .9s linear,background .3s}
+.meter.low>i{background:#ffb84d}.meter.crit>i{background:#ff6b6b}
+
+/* numbered menu: mirrors the console menu */
+.menu-item{display:flex;align-items:center;gap:.75rem;width:100%;text-align:left;padding:.6rem .8rem;border:1px solid transparent;border-radius:var(--bs-border-radius);background:transparent;color:inherit;transition:background .15s,border-color .15s}
+.menu-item:hover{background:rgba(var(--brand-rgb),.09);border-color:rgba(var(--brand-rgb),.28)}
+.menu-item:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+.menu-item .num{flex:none;min-width:2rem;height:2rem;display:grid;place-items:center;border-radius:calc(var(--radius)*.6);background:rgba(var(--brand-rgb),.13);color:var(--bs-link-color);font:600 .85rem var(--font-mono)}
+.menu-item.zero .num{background:rgba(127,127,127,.18);color:inherit}
+[data-menu=grid] #menuList{display:grid;grid-template-columns:1fr 1fr;gap:.35rem}
+[data-density=compact] .menu-item{padding:.3rem .6rem}
+[data-density=compact] .table>:not(caption)>*>*{padding:.3rem .6rem}
+[data-density=compact] .card-body{padding:.8rem}
+.busy .menu-item{pointer-events:none;opacity:.55}
+
+/* terminal-style output feed */
+.feed{max-height:20rem;overflow:auto}
+.feed-line{font:.8rem/1.45 var(--font-mono);padding:.3rem .65rem;border-left:3px solid #8a96a3;margin-bottom:.3rem;background:rgba(127,127,127,.07);border-radius:0 var(--bs-border-radius-sm) var(--bs-border-radius-sm) 0}
+.feed-line time{opacity:.55;margin-right:.5rem}
+.k-err{border-color:var(--bs-danger)}.k-ok{border-color:var(--bs-success)}.k-warn{border-color:var(--bs-warning)}.k-info{border-color:var(--bs-info)}
+.rc{font:600 1.55rem var(--font-mono);letter-spacing:.1em;text-align:center;padding:1rem;margin:1rem 0;border:2px dashed var(--brand);border-radius:var(--bs-border-radius);word-break:break-all}
+pre.log{font:.78rem/1.5 var(--font-mono);max-height:16rem;overflow:auto;white-space:pre-wrap;background:rgba(127,127,127,.1);padding:.7rem;border-radius:var(--bs-border-radius)}
+.swatch{width:2.1rem;height:2.1rem;border-radius:50%;border:2px solid var(--surface);box-shadow:0 0 0 1px var(--line);padding:0}
+.swatch.on{box-shadow:0 0 0 2px var(--bs-body-color)}
+
+/* boot / ended overlay */
+#boot{position:fixed;inset:0;z-index:2000;background:var(--paper);display:grid;place-items:center;padding:1rem;overflow:auto}
+#boot[hidden]{display:none}
+#bootSteps{list-style:none;padding:0;margin:0}
+#bootSteps li{font:.88rem/1.5 var(--font-mono);padding:.2rem 0 .2rem 1.6rem;position:relative}
+#bootSteps li:before{content:"";position:absolute;left:.15rem;top:.55rem;width:.6rem;height:.6rem;border-radius:50%;background:#8a96a3}
+#bootSteps .boot-ok:before{background:var(--bs-success)}
+#bootSteps .boot-fail:before{background:var(--bs-danger)}
+#bootSteps .boot-run:before{animation:pulse 1s infinite}
+#bootSteps .boot-fail{color:var(--bs-danger)}
+@keyframes pulse{50%{opacity:.25}}
+[data-motion=off] *{transition:none!important;animation:none!important}
+</style>
+</head>
+<body>
+
+<!-- ===== Boot / program-ended overlay ===== -->
+<div id="boot"><div class="card" style="max-width:40rem;width:100%"><div class="card-body p-4">
+  <h1 class="h4 mb-1" id="bootTitle">LIBRARY ISSUE &amp; RESERVATION SYSTEM</h1>
+  <p class="text-body-secondary small" id="bootSub">Starting up</p>
+  <ul id="bootSteps"></ul>
+  <div id="bootActions" class="d-flex flex-wrap gap-2 mt-3"></div>
+</div></div></div>
+<input type="file" id="restoreFile" accept="application/json,.json,.dat" hidden>
+
+<nav class="topbar py-3 mb-4"><div class="container-xl d-flex flex-wrap align-items-center gap-3">
+  <div><h1 class="h5 m-0">Library Desk</h1><div class="small opacity-75">Web edition of library.c v2</div></div>
+  <div class="ms-auto d-flex flex-wrap align-items-center gap-2">
+    <span class="chip" id="who">Not logged in</span>
+    <div class="meter d-none" id="meter" title="Idle time. Enforced at your next menu choice, as in the C program"><i style="width:100%"></i></div>
+    <button class="btn btn-sm tb-btn d-none" id="dataBtn" data-bs-toggle="offcanvas" data-bs-target="#dataPanel">Data folder</button>
+    <button class="btn btn-sm tb-btn" data-bs-toggle="offcanvas" data-bs-target="#themePanel">Customize</button>
+  </div>
+</div></nav>
+
+<main class="container-xl pb-5">
+  <div class="row g-4">
+    <aside class="col-lg-4 col-xl-3">
+      <div class="card" id="menuCard"><div class="card-body">
+        <h2 class="h6 text-uppercase text-body-secondary mb-3" id="menuTitle" style="letter-spacing:.08em;font-family:var(--font-body)">MAIN MENU</h2>
+        <div id="menuList" class="d-grid gap-1"></div>
+        <form id="choiceForm" class="mt-3 pt-3 border-top d-flex gap-2" autocomplete="off">
+          <input id="choice" class="form-control mono" inputmode="numeric" placeholder="Enter choice:" aria-label="Enter choice">
+          <button class="btn btn-primary">Go</button>
+        </form>
+      </div></div>
+    </aside>
+    <section class="col-lg-8 col-xl-9">
+      <div class="card mb-4"><div class="card-body" id="panel"></div></div>
+      <div class="card"><div class="card-body">
+        <div class="d-flex align-items-center mb-2"><h2 class="h6 m-0 text-uppercase text-body-secondary" style="letter-spacing:.08em;font-family:var(--font-body)">Output</h2>
+          <button class="btn btn-sm btn-link ms-auto" id="clearFeed">Clear</button></div>
+        <div class="feed" id="feed" role="log" aria-live="polite"></div>
+      </div></div>
+    </section>
+  </div>
+  <footer class="small text-body-secondary mt-4">
+    <button class="btn btn-link btn-sm p-0 align-baseline" id="selfTestBtn">Run self-test</button> (like <span class="mono">./library --selftest</span>) ·
+    Data is stored in this browser only. Anyone who can open its developer tools or replace this file is outside what it can defend against, exactly like the C program's note.
+  </footer>
+</main>
+
+<!-- ===== Data folder (staff) ===== -->
+<div class="offcanvas offcanvas-end" tabindex="-1" id="dataPanel" aria-labelledby="dataTitle" style="width:min(30rem,100vw)">
+  <div class="offcanvas-header"><h2 class="offcanvas-title h5" id="dataTitle">Data folder <span class="mono text-body-secondary">data/</span></h2><button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Close"></button></div>
+  <div class="offcanvas-body" id="dataBody"></div>
+</div>
+
+<!-- ===== Customize ===== -->
+<div class="offcanvas offcanvas-end" tabindex="-1" id="themePanel" aria-labelledby="themeTitle" style="width:min(26rem,100vw)">
+  <div class="offcanvas-header"><h2 class="offcanvas-title h5" id="themeTitle">Customize</h2><button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Close"></button></div>
+  <div class="offcanvas-body" id="themeBody"></div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+"use strict";
+/* =====================================================================
+ * Web edition of library.c (v2, hardened). The code is organised in the
+ * same order the C program runs:
+ *   main(): selftest flag -> data dir -> single-instance lock -> loadAll
+ *           -> banner -> firstRunSetup -> loop { processExpiry; menu }
+ * ===================================================================== */
+
+/* ---------- Configuration (the #defines of library.c) ---------- */
+const CFG={TITLE_LEN:100,AUTHOR_LEN:60,NAME_LEN:80,SECRET_MAX:72,PBKDF_ITER:200000,
+  MIN_STUDENT_SECRET:6,MIN_STAFF_SECRET:10,MAX_FAILED:5,MAX_GLOBAL_FAILS:10,LOCK_SECONDS:300,SESSION_TIMEOUT:300,
+  MAX_LOANS_PER_STUDENT:3,MAX_RENEWALS:2,FINE_PER_DAY:2,MAX_COPIES:10000,FORMAT_VERSION:3,
+  RECOVERY_CODE_LEN:20,RECOVERY_LOCK_SECONDS:900};
+const ROLE_NONE=0,ROLE_STUDENT=1,ROLE_STAFF=2;
+const ZSALT="0".repeat(32),ALPHA="ABCDEFGHJKLMNPQRSTUVWXYZ23456789",INT_MAX=2147483647;
+let LOAN_SECONDS=14*86400,HOLD_SECONDS=3*86400;     /* like -DLOAN_SECONDS / -DHOLD_SECONDS */
+
+/* ---------- Small helpers ---------- */
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const enc=new TextEncoder(), blen=s=>enc.encode(s).length, sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const lsGet=(k,d)=>{try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}};
+const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+const pad=n=>String(n).padStart(2,"0");
+
+/* ---------- Customisation settings (UI only; not part of the library data) ---------- */
+const PRESETS=[["Library Blue","#1f5f8b"],["Reading Room","#2f6f4f"],["Archive Plum","#6b3fa0"],["Amber Lamp","#b4690e"],["Slate Ink","#3b4a5a"],["Crimson Binding","#a52a3a"]];
+const UIDEF={accent:"#1f5f8b",mode:"auto",font:"classic",density:"comfortable",radius:.65,nav:"solid",menu:"list",striped:false,motion:true,enforce:false,scale:100,loanDays:14,holdDays:3,clockDays:0};
+let UI=Object.assign({},UIDEF,lsGet("libdesk-ui",{}));
+const FONTS={classic:["Inter,system-ui,sans-serif",'"Source Serif 4",Georgia,serif'],sans:["Inter,system-ui,sans-serif","Inter,system-ui,sans-serif"],
+  mono:['"JetBrains Mono",ui-monospace,Consolas,monospace','"JetBrains Mono",ui-monospace,Consolas,monospace']};
+function hexRgb(h){const n=parseInt(h.slice(1),16);return `${n>>16&255},${n>>8&255},${n&255}`}
+function applyUI(){
+  const r=document.documentElement,dark=UI.mode==="dark"||(UI.mode==="auto"&&window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches);
+  r.style.setProperty("--brand",UI.accent);r.style.setProperty("--brand-rgb",hexRgb(UI.accent));r.style.setProperty("--radius",UI.radius+"rem");
+  r.style.setProperty("--font-body",FONTS[UI.font][0]);r.style.setProperty("--font-head",FONTS[UI.font][1]);
+  r.style.fontSize=UI.scale+"%";
+  r.setAttribute("data-bs-theme",dark?"dark":"light");r.setAttribute("data-density",UI.density);
+  r.setAttribute("data-nav",UI.nav);r.setAttribute("data-menu",UI.menu);r.setAttribute("data-motion",UI.motion?"on":"off");
+  LOAN_SECONDS=Math.max(1,UI.loanDays)*86400;HOLD_SECONDS=Math.max(1,UI.holdDays)*86400;
+}
+
+/* ---------- Time ---------- */
+const realNow=()=>Math.floor(Date.now()/1000);              /* idle timer */
+const now=()=>realNow()+Math.round(UI.clockDays*86400);      /* loans, holds, lockouts (demo clock can be advanced) */
+function fmtDate(t){const d=new Date(t*1000);return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`}
+const fmtTs=t=>{const d=new Date(t*1000);return `${fmtDate(t)}T${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`};
+const overdueDays=(due,t)=>t>due?Math.floor((t-due+86399)/86400):0;
+
+/* ---------- "File system": data/ folder emulated in localStorage (or memory) ---------- */
+let mem=null;const PFX="libdesk:";
+const fs={
+  read(n){try{return mem?(mem.has(n)?mem.get(n):null):localStorage.getItem(PFX+n)}catch(e){return null}},
+  write(n,s){try{if(mem)mem.set(n,s);else localStorage.setItem(PFX+n,s);return true}catch(e){return false}},
+  remove(n){try{if(mem)mem.delete(n);else localStorage.removeItem(PFX+n)}catch(e){}},
+  size(n){const v=this.read(n);return v==null?null:blen(v)}
+};
+function storageOk(){try{localStorage.setItem(PFX+".probe","1");localStorage.removeItem(PFX+".probe");return true}catch(e){return false}}
+
+/* ---------- Single-instance lock (heartbeat; vanishes if the tab dies) ---------- */
+const ME=Math.random().toString(36).slice(2);let lockTimer=null;
+function acquireLock(){
+  let o=null;try{o=JSON.parse(fs.read(".lock"))}catch(e){}
+  if(o&&o.id!==ME&&Date.now()-o.ts<8000)return false;
+  const beat=()=>fs.write(".lock",JSON.stringify({id:ME,ts:Date.now()}));
+  beat();lockTimer=setInterval(beat,3000);addEventListener("pagehide",releaseLock);return true;
+}
+function releaseLock(){clearInterval(lockTimer);try{const o=JSON.parse(fs.read(".lock"));if(o&&o.id===ME)fs.remove(".lock")}catch(e){}}
+
+/* ---------- Crypto: SHA-256 and PBKDF2-HMAC-SHA256 via Web Crypto ---------- */
+const hex=u=>[...u].map(b=>b.toString(16).padStart(2,"0")).join("");
+const unhex=h=>Uint8Array.from(h.match(/../g)||[],x=>parseInt(x,16));
+const rnd=n=>crypto.getRandomValues(new Uint8Array(n));
+async function sha256hex(s){return hex(new Uint8Array(await crypto.subtle.digest("SHA-256",enc.encode(s))))}
+async function pbkdf2(pw,saltHex,iter){
+  const k=await crypto.subtle.importKey("raw",enc.encode(pw===""?"\u0000<empty>":pw),"PBKDF2",false,["deriveBits"]);
+  return hex(new Uint8Array(await crypto.subtle.deriveBits({name:"PBKDF2",hash:"SHA-256",salt:unhex(saltHex),iterations:iter},k,256)));
+}
+function ctEqual(a,b){let d=a.length^b.length;for(let i=0;i<Math.max(a.length,b.length);i++)d|=(a.charCodeAt(i)||0)^(b.charCodeAt(i)||0);return d===0}
+async function selfTest(){
+  let bad=0;const out=[];
+  if(await sha256hex("abc")!=="ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"){out.push("SHA-256 FAILED");bad=1}
+  if(await pbkdf2("password","73616c74",1)!=="120fb6cffcf8b32c43e7225256c4f837a86548c92ccc35480805987cb70be17b"){out.push("PBKDF2 c=1 FAILED");bad=1}
+  if(await pbkdf2("password","73616c74",2)!=="ae4d0c95af6b46d32d0adff928f06dd02a303f8ef3c251dfd6e2d85a95474c43"){out.push("PBKDF2 c=2 FAILED");bad=1}
+  out.push(bad?"Self-test FAILED":"Self-test passed");return{bad,out};
+}
+
+/* ---------- Global state (same names as the C program) ---------- */
+let books=[],loans=[],students=[],staff=[];
+let role=ROLE_NONE,userId=0,lastActive=0,globalFails=0,busy=false,stopped=false,VIEW=null,warnedAudit=false;
+
+/* ---------- Output feed (the console) ---------- */
+let FEED=[];
+function say(msg,kind){FEED.unshift({t:Date.now(),msg,kind:kind||"info"});if(FEED.length>80)FEED.pop();renderFeed()}
+function renderFeed(){
+  const f=$("feed");if(!f)return;
+  f.innerHTML=FEED.map(e=>{const d=new Date(e.t);return `<div class="feed-line k-${e.kind}"><time>${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}</time>${esc(e.msg)}</div>`}).join("")||'<div class="text-body-secondary small">Messages from the program appear here.</div>';
+}
+
+/* ---------- Audit log ---------- */
+function actor(){return role===ROLE_STAFF?"staff:"+userId:role===ROLE_STUDENT?"student:"+userId:"anon"}
+function audit(action,details){
+  const line=`${fmtTs(now())} | ${actor()} | ${action} | ${details}\n`;
+  let cur=fs.read("audit.log")||"";
+  if(cur.length>300000)cur=cur.slice(Math.floor(cur.length*.25)).replace(/^[^\n]*\n/,"");
+  if(!fs.write("audit.log",cur+line)&&!warnedAudit){warnedAudit=true;say("WARNING: cannot write the audit log.","warn")}
+}
+
+/* ---------- Data access helpers ---------- */
+const findBook=id=>books.find(b=>b.id===id)||null;
+const findAcc=(arr,id)=>arr.find(a=>a.id===id)||null;
+const findStudent=id=>findAcc(students,id);
+const findLoanIndex=(s,b)=>loans.findIndex(l=>l.studentId===s&&l.bookId===b);
+const countStudentLoans=s=>loans.filter(l=>l.studentId===s).length;
+const countBookLoans=b=>loans.filter(l=>l.bookId===b).length;
+const findHold=(b,s)=>b.queue.find(h=>h.studentId===s)||null;
+const countWaiting=b=>b.queue.filter(h=>!h.ready).length;
+const countReady=b=>b.queue.filter(h=>h.ready).length;
+const enqueueHold=(b,sid,ready,created,readyAt,expires)=>{const h={studentId:sid,ready,createdAt:created,readyAt,expiresAt:expires};b.queue.push(h);return h};
+const removeHold=(b,sid)=>{const i=b.queue.findIndex(h=>h.studentId===sid);if(i>=0)b.queue.splice(i,1)};
+const nextId=(arr,base)=>arr.reduce((m,a)=>a.id>=m?a.id+1:m,base);
+const blankAcct=(id,name,mustChange)=>({id,name,iter:CFG.PBKDF_ITER,salt:"",hash:"",failed:0,lockedUntil:0,mustChange,hasRecovery:0,recIter:0,recSalt:"",recHash:"",recFailed:0,recLockedUntil:0});
+const currentAccount=()=>role===ROLE_STAFF?findAcc(staff,userId):findStudent(userId);
+
+/* ---------- Persistence: one versioned, checksummed record, written atomically ---------- */
+function serialize(){
+  const holds=[];books.forEach(b=>b.queue.forEach(h=>holds.push({bookId:b.id,...h})));
+  return JSON.stringify({magic:"LIBR",ver:CFG.FORMAT_VERSION,n:{books:books.length,students:students.length,staff:staff.length,loans:loans.length,holds:holds.length},
+    students,staff,books:books.map(b=>({id:b.id,title:b.title,author:b.author,total:b.total,available:b.available})),loans,holds});
+}
+async function saveAll(){
+  const body=serialize(),file=JSON.stringify({body,sha:await sha256hex(body)});
+  if(!fs.write("library.dat.tmp",file))return false;           /* temp file first ... */
+  if(!fs.write("library.dat",file)){fs.remove("library.dat.tmp");return false}   /* ... then replace */
+  fs.remove("library.dat.tmp");return true;
+}
+async function commit(){if(!(await saveAll()))say("WARNING: could not save data to disk! Do not close the program until this is fixed.","err")}
+
+function validateLoaded(){
+  for(const b of books){
+    const loansN=countBookLoans(b.id),ready=countReady(b),waiting=countWaiting(b);
+    if(b.id<=0||b.total<=0||b.available<0||findBook(b.id)!==b)return `Data error: invalid or duplicate book ${b.id}.`;
+    if(b.available+loansN+ready!==b.total)return `Data error: copy counts do not add up for book ${b.id}.`;
+    if(b.available>0&&waiting>0)return `Data error: book ${b.id} has free copies but a waiting list.`;
+  }
+  for(const s of students)if(s.id<=0||findStudent(s.id)!==s)return "Data error: invalid or duplicate student id.";
+  for(const s of staff)if(s.id<=0||findAcc(staff,s.id)!==s)return "Data error: invalid or duplicate staff id.";
+  for(let i=0;i<loans.length;i++){const l=loans[i],b=findBook(l.bookId);
+    if(!b||!findStudent(l.studentId)||findLoanIndex(l.studentId,l.bookId)!==i||findHold(b,l.studentId))return `Data error: loan ${i} is inconsistent.`}
+  return "";
+}
+const isInt=x=>Number.isInteger(x),isHex=(s,n)=>typeof s==="string"&&(s===""||(s.length===n&&/^[0-9a-f]+$/.test(s)));
+function goodAcct(a){return a&&isInt(a.id)&&typeof a.name==="string"&&isInt(a.iter)&&isHex(a.salt,32)&&isHex(a.hash,64)&&isInt(a.failed)&&isInt(a.lockedUntil)&&isInt(a.mustChange)}
+/* Parses and validates a data file. Returns {err} or {state}. Never touches live data. */
+async function parseData(raw){
+  let outer,d;
+  if(raw.length<64)return{err:"Data error: file too short."};
+  try{outer=JSON.parse(raw)}catch(e){return{err:"Data error: cannot read data file."}}
+  if(!outer||typeof outer.body!=="string"||typeof outer.sha!=="string"||!ctEqual(await sha256hex(outer.body),outer.sha))return{err:"Data error: checksum mismatch (file damaged or edited)."};
+  try{d=JSON.parse(outer.body)}catch(e){return{err:"Data error: file is truncated, malformed or has trailing data."}}
+  if(!d||d.magic!=="LIBR"||(d.ver!==2&&d.ver!==3))return{err:"Data error: unknown file format."};
+  const bad="Data error: file is truncated, malformed or has trailing data.";
+  const arrs=["students","staff","books","loans","holds"];
+  if(!d.n||arrs.some(k=>!Array.isArray(d[k])||d.n[k]!==d[k].length))return{err:bad};
+  const S={students:[],staff:[],books:[],loans:[]};
+  for(const k of["students","staff"])for(const a of d[k]){
+    if(!goodAcct(a))return{err:bad};
+    const x=Object.assign(blankAcct(a.id,a.name,a.mustChange),a);      /* v2 files lack recovery fields: defaults apply */
+    if(d.ver>=3&&!(isInt(x.hasRecovery)&&isInt(x.recIter)&&isHex(x.recSalt,32)&&isHex(x.recHash,64)&&isInt(x.recFailed)&&isInt(x.recLockedUntil)))return{err:bad};
+    S[k].push(x);
+  }
+  for(const b of d.books){if(!(isInt(b.id)&&typeof b.title==="string"&&typeof b.author==="string"&&isInt(b.total)&&isInt(b.available)))return{err:bad};S.books.push({...b,queue:[]})}
+  for(const l of d.loans){if(!(isInt(l.studentId)&&isInt(l.bookId)&&isInt(l.issuedAt)&&isInt(l.dueAt)&&isInt(l.renewals)))return{err:bad};S.loans.push({...l})}
+  const sFind=id=>S.students.find(s=>s.id===id),bFind=id=>S.books.find(b=>b.id===id);
+  for(const h of d.holds){
+    const b=bFind(h.bookId);
+    if(!b||!sFind(h.studentId)||b.queue.some(q=>q.studentId===h.studentId)||(h.ready!==0&&h.ready!==1)||![h.createdAt,h.readyAt,h.expiresAt].every(isInt))return{err:bad};
+    b.queue.push({studentId:h.studentId,ready:h.ready,createdAt:h.createdAt,readyAt:h.readyAt,expiresAt:h.expiresAt});
+  }
+  return{state:S};
+}
+async function loadAll(){
+  const raw=fs.read("library.dat");
+  if(raw===null)return{ok:true};                                /* fresh start */
+  const r=await parseData(raw);if(r.err)return{ok:false,err:r.err};
+  ({books,loans,students,staff}=r.state);
+  const e=validateLoaded();if(e){books=[];loans=[];students=[];staff=[];return{ok:false,err:e}}
+  return{ok:true};
+}
+
+/* ---------- Form helper (replaces the console prompts) ---------- */
+function form(o){
+  return new Promise(resolve=>{
+    const w=document.createElement("div");w.className="modal fade";w.tabIndex=-1;
+    if(o.lock){w.setAttribute("data-bs-backdrop","static");w.setAttribute("data-bs-keyboard","false")}
+    const id="f"+Math.random().toString(36).slice(2,7),fields=o.fields||[];
+    const showCancel=o.cancel!==false&&(!o.lock||o.cancel);
+    w.innerHTML=`<div class="modal-dialog modal-dialog-centered modal-dialog-scrollable"><form class="modal-content" autocomplete="off" novalidate>
+      <div class="modal-header"><h2 class="modal-title h5">${esc(o.title)}</h2></div>
+      <div class="modal-body">${o.intro||""}${fields.map((f,i)=>`<div class="mb-3"><label class="form-label" for="${id}${i}">${esc(f.label)}</label>
+        <input id="${id}${i}" class="form-control" name="${f.k}" type="${f.type==="password"?"password":"text"}" ${f.type==="int"?'inputmode="numeric"':""} autocomplete="${f.type==="password"?"new-password":"off"}" spellcheck="false">${f.hint?`<div class="form-text">${esc(f.hint)}</div>`:""}</div>`).join("")}
+        ${fields.some(f=>f.type==="password")?`<div class="form-check mb-3"><input class="form-check-input" type="checkbox" id="${id}s" data-show><label class="form-check-label small" for="${id}s">Show what I type</label></div>`:""}
+        <div class="alert alert-danger py-2 small mb-0 d-none" data-err role="alert"></div></div>
+      <div class="modal-footer">${showCancel?`<button type="button" class="btn btn-link" data-cancel>${esc(typeof o.cancel==="string"?o.cancel:"Cancel")}</button>`:""}<button class="btn btn-primary">${esc(o.submit||"OK")}</button></div>
+    </form></div>`;
+    document.body.appendChild(w);
+    const m=new bootstrap.Modal(w),f=w.querySelector("form"),err=w.querySelector("[data-err]");let ok=false;
+    const showErr=t=>{err.textContent=t;err.classList.toggle("d-none",!t);if(t)err.scrollIntoView({block:"nearest",behavior:"smooth"})};
+    const pws=[...w.querySelectorAll("input[type=password]")];
+    w.addEventListener("change",e=>{if(e.target.matches("[data-show]"))pws.forEach(i=>{i.type=e.target.checked?"text":"password"})});
+    w.addEventListener("shown.bs.modal",()=>{const i=w.querySelector("input");if(i)i.focus()});
+    w.addEventListener("hidden.bs.modal",()=>{w.remove();if(!ok&&o.onCancel)o.onCancel();resolve(ok)});
+    const cb=w.querySelector("[data-cancel]");if(cb)cb.addEventListener("click",()=>m.hide());
+    f.addEventListener("submit",async e=>{
+      e.preventDefault();showErr("");const fd=new FormData(f),vals={};let bad="";
+      for(const fl of fields){
+        let v=fd.get(fl.k)||"";
+        if(fl.type==="int"){                                   /* readInt(): loops until valid */
+          const okInt=blen(v)<=63&&/^\s*[+-]?\d+\s*$/.test(v)&&parseInt(v,10)>=0&&parseInt(v,10)<=INT_MAX;
+          if(!okInt){bad="Invalid input. Please enter a non-negative whole number.";break}
+          v=parseInt(v,10);
+        }
+        vals[fl.k]=v;
+      }
+      if(bad){showErr(bad);return}
+      const btn=f.querySelector(".btn-primary");btn.disabled=true;
+      let r;try{r=o.run?await o.run(vals):undefined}catch(x){console.error(x);r="Unexpected error: "+x.message}
+      btn.disabled=false;
+      if(typeof r==="string"&&r){showErr(r);return}
+      ok=true;m.hide();
+    });
+    m.show();
+  });
+}
+const pwFields=(l,min)=>[{k:"p1",label:l,type:"password",hint:min?`At least ${min} characters.`:""},{k:"p2",label:"Repeat the password",type:"password",hint:"Both entries must match exactly."}];
+/* promptNewSecret(): length first, then the repeat entry */
+function newSecretError(p1,p2,min){
+  if(blen(p1)>CFG.SECRET_MAX-1){say("Input too long.","err");p1=""}
+  if(blen(p1)<min)return `Must be at least ${min} characters.`;
+  if(p1!==p2)return "Entries do not match.";
+  return "";
+}
+function readTextVal(s,size){                                  /* readText(): non-empty, printable only */
+  if(blen(s)>size-1){say("Input too long.","err");s=""}
+  if(s===""){say("This field cannot be empty.","err");return null}
+  if(/[\x00-\x1f\x7f]/.test(s)){say("Control characters are not allowed.","err");return null}
+  return s;
+}
+
+/* ---------- Credentials and sessions ---------- */
+async function setSecret(a,s){a.salt=hex(rnd(16));a.iter=CFG.PBKDF_ITER;a.hash=await pbkdf2(s,a.salt,a.iter);return true}
+const verifySecret=async(a,s)=>ctEqual(await pbkdf2(s,a.salt,a.iter||CFG.PBKDF_ITER),a.hash);
+async function createAccountWithSecret(arr,base,name,secret,mustChange){
+  const a=blankAcct(nextId(arr,base),name,mustChange);await setSecret(a,secret);arr.push(a);return a.id;
+}
+function exitProgram(code){
+  stopped=true;releaseLock();
+  showEnd(code?"Program exited":"Goodbye.",code?`Exit status ${code}. Restarting resets the in-memory failure counter, as running the program again would.`:"The program has ended.");
+}
+function logoutNow(){role=ROLE_NONE;userId=0;VIEW=null}
+
+/* ---- Recovery codes ---- */
+async function issueRecoveryCode(a){
+  let code="";for(const b of rnd(CFG.RECOVERY_CODE_LEN))code+=ALPHA[b&31];   /* 256 % 32 == 0: unbiased */
+  a.recSalt=hex(rnd(16));a.recIter=CFG.PBKDF_ITER;a.recHash=await pbkdf2(code,a.recSalt,a.recIter);
+  a.hasRecovery=1;a.recFailed=0;a.recLockedUntil=0;
+  await commit();                                              /* save BEFORE showing, so the code is valid */
+  audit("RECOVERY_CODE_ISSUED","staff="+a.id);
+  await form({title:`RECOVERY CODE for staff ID ${a.id}`,lock:true,submit:"I have stored it",intro:
+    `<p class="mb-0">Shown <b>only once</b>.</p><div class="rc">${code.match(/.{5}/g).join("-")}</div>
+     <p class="small text-body-secondary mb-0">Write it down and keep it offline (not on this computer). It resets your password once; after use a new code is issued and this one stops working.</p>`});
+}
+function normalizeCode(s){let o="";for(const ch of s){if(ch==="-"||/\s/.test(ch))continue;if(o.length>=CFG.RECOVERY_CODE_LEN)return "";o+=ch.toUpperCase()}return o.length===CFG.RECOVERY_CODE_LEN?o:""}
+
+async function recoverStaffPassword(){
+  if(globalFails>=CFG.MAX_GLOBAL_FAILS){say("Too many failed attempts. Exiting.","err");audit("RECOVERY_ABORT","too many failures");return exitProgram(1)}
+  const t=now();let acct=null;
+  await form({title:"Forgot staff password",submit:"Verify code",intro:'<p class="small text-body-secondary">Enter your staff ID and the recovery code you stored at first login.</p>',
+    fields:[{k:"id",label:"Staff ID",type:"int"},{k:"code",label:"Recovery code",type:"password"}],
+    run:async v=>{
+      let raw=v.code;if(blen(raw)>CFG.SECRET_MAX-1){say("Input too long.","err");raw=""}
+      const code=normalizeCode(raw),a=findAcc(staff,v.id),usable=a&&a.hasRecovery;
+      const h=await pbkdf2(code,usable?a.recSalt:ZSALT,usable&&a.recIter?a.recIter:CFG.PBKDF_ITER);   /* always hash */
+      const ok=usable&&ctEqual(h,a.recHash)&&a.recLockedUntil<=t;
+      if(!ok){
+        globalFails++;
+        if(usable&&a.recLockedUntil<=t&&++a.recFailed>=CFG.MAX_FAILED){a.recFailed=0;a.recLockedUntil=t+CFG.RECOVERY_LOCK_SECONDS;audit("RECOVERY_LOCKOUT","staff="+v.id)}
+        if(a)await commit();
+        audit("RECOVERY_FAIL","staff="+v.id);
+        say("Invalid staff ID or recovery code (or recovery is temporarily locked).","err");return;
+      }
+      globalFails=0;acct=a;
+    }});
+  if(!acct)return;
+  say("Recovery code accepted. Choose a new password.","ok");
+  let done=false;
+  await form({title:"Choose a new password",submit:"Reset password",fields:pwFields("New password",CFG.MIN_STAFF_SECRET),run:async v=>{
+    const e=newSecretError(v.p1,v.p2,CFG.MIN_STAFF_SECRET);if(e)return e;
+    await setSecret(acct,v.p1);acct.mustChange=0;acct.failed=0;acct.lockedUntil=0;
+    audit("RECOVERY_USED","staff="+acct.id);await commit();done=true;
+  }});
+  if(!done)return;
+  say("Password reset. The recovery code you just used is now void; here is a new one.","ok");
+  await issueRecoveryCode(acct);
+  say("You can now log in with the new password.","ok");
+}
+
+async function forceChange(a,min){
+  say("You must choose a new password before continuing.","warn");
+  await form({title:"Choose a new password",lock:true,cancel:"Log out instead",submit:"Save password",
+    intro:'<p class="small text-body-secondary">You must choose a new password before continuing.</p>',fields:pwFields("New password",min),
+    onCancel:()=>{audit("LOGOUT","user");logoutNow()},
+    run:async v=>{
+      const e=newSecretError(v.p1,v.p2,min);if(e)return e;
+      if(await verifySecret(a,v.p1))return "The new password must differ from the old one.";
+      await setSecret(a,v.p1);a.mustChange=0;await commit();audit("PASSWORD_CHANGED","forced");
+    }});
+}
+
+async function login(r){
+  if(globalFails>=CFG.MAX_GLOBAL_FAILS){say("Too many failed logins. Exiting.","err");audit("LOGIN_ABORT","too many failures");return exitProgram(1)}
+  const label=r===ROLE_STAFF?"staff":"student";let who=null;
+  await form({title:r===ROLE_STAFF?"Staff login":"Student login",submit:"Log in",
+    fields:[{k:"id",label:r===ROLE_STAFF?"Staff ID":"Student ID",type:"int"},{k:"pw",label:"Password",type:"password"}],
+    run:async v=>{
+      let pw=v.pw;if(blen(pw)>CFG.SECRET_MAX-1){say("Input too long.","err");pw=""}
+      const arr=r===ROLE_STAFF?staff:students,a=findAcc(arr,v.id),t=now();
+      const h=await pbkdf2(pw,a?a.salt:ZSALT,a&&a.iter?a.iter:CFG.PBKDF_ITER);     /* always hash: timing hides which IDs exist */
+      if(!(a&&ctEqual(h,a.hash)&&a.lockedUntil<=t)){
+        globalFails++;
+        if(a&&a.lockedUntil<=t&&++a.failed>=CFG.MAX_FAILED){a.failed=0;a.lockedUntil=t+CFG.LOCK_SECONDS;audit("LOCKOUT",`${label} id=${v.id}`)}
+        if(a)await commit();
+        audit("LOGIN_FAIL",`${label} id=${v.id}`);
+        say("Invalid ID or password (or the account is temporarily locked).","err");return;
+      }
+      globalFails=0;a.failed=0;a.lockedUntil=0;role=r;userId=v.id;lastActive=realNow();VIEW=null;
+      audit("LOGIN","ok");say(`Welcome, ${a.name}.`,"ok");who=a;
+    }});
+  if(!who)return;
+  render();
+  if(who.mustChange)await forceChange(who,r===ROLE_STAFF?CFG.MIN_STAFF_SECRET:CFG.MIN_STUDENT_SECRET);else await commit();
+  if(role===ROLE_STAFF&&r===ROLE_STAFF&&!who.hasRecovery){say("Your account has no recovery code yet. Creating one now.","warn");await issueRecoveryCode(who)}
+}
+
+async function changeOwnPassword(){
+  const a=currentAccount();if(!a)return;
+  const min=role===ROLE_STAFF?CFG.MIN_STAFF_SECRET:CFG.MIN_STUDENT_SECRET;
+  await form({title:"Change password",submit:"Change password",fields:[{k:"cur",label:"Current password",type:"password"},...pwFields("New password",min)],run:async v=>{
+    let cur=v.cur;if(blen(cur)>CFG.SECRET_MAX-1){say("Input too long.","err");cur=""}
+    if(!(await verifySecret(a,cur))){audit("PASSWORD_CHANGE_FAIL","wrong current password");say("Current password is incorrect.","err");return}
+    const e=newSecretError(v.p1,v.p2,min);if(e)return e;
+    await setSecret(a,v.p1);await commit();audit("PASSWORD_CHANGED","self");say("Password changed.","ok");
+  }});
+}
+function require(needed){
+  if(role===needed)return true;
+  say(`Not permitted. This action needs ${needed===ROLE_STAFF?"staff":"student"} login.`,"err");audit("DENIED","needed role "+needed);return false;
+}
+function requireLogin(){if(role!==ROLE_NONE)return true;say("Please log in first.","warn");return false}
+/* Students always act as themselves; staff name the student they act for. */
+const targetFields=()=>role===ROLE_STAFF?[{k:"sid",label:"Student ID",type:"int"}]:[];
+const targetSid=v=>role===ROLE_STUDENT?userId:v.sid;
+
+/* ---------- Core library logic ---------- */
+function releaseCopy(b){                                       /* a copy just became free */
+  const w=b.queue.find(h=>!h.ready);
+  if(w){
+    const s=findStudent(w.studentId);w.ready=1;w.readyAt=now();w.expiresAt=w.readyAt+HOLD_SECONDS;
+    audit("HOLD_READY",`book=${b.id} student=${w.studentId}`);
+    say(`Copy of "${b.title}" is now on hold for student ${w.studentId} (${s?s.name:"?"}). Collect by ${fmtDate(w.expiresAt)}.`,"ok");
+  }else b.available++;
+}
+async function processExpiry(){
+  const t=now();let changed=false;
+  for(const b of books){
+    for(;;){
+      const p=b.queue.find(h=>h.ready&&h.expiresAt<=t);if(!p)break;
+      const sid=p.studentId;removeHold(b,sid);
+      audit("HOLD_EXPIRED",`book=${b.id} student=${sid}`);
+      say(`Hold expired: student ${sid} did not collect "${b.title}".`,"warn");
+      releaseCopy(b);changed=true;
+    }
+  }
+  if(changed)await commit();
+}
+async function issueBook(){
+  if(!require(ROLE_STAFF))return;
+  await form({title:"Issue book / hand over held copy",submit:"Issue",fields:[{k:"sid",label:"Student ID",type:"int"},{k:"bid",label:"Book ID",type:"int"}],run:async v=>{
+    const s=findStudent(v.sid),b=findBook(v.bid);
+    if(!s||!b){say("Student or book not found.","err");return}
+    if(findLoanIndex(v.sid,v.bid)>=0){say("This student already has this book.","err");return}
+    if(countStudentLoans(v.sid)>=CFG.MAX_LOANS_PER_STUDENT){say(`Loan limit (${CFG.MAX_LOANS_PER_STUDENT}) reached.`,"err");return}
+    const h=findHold(b,v.sid);
+    if(h&&!h.ready){say("Student is still waiting in the queue; no copy is ready for them.","err");return}
+    if(!h&&b.available<=0){say("No copy is free on the shelf. The student can reserve it.","err");return}
+    const issuedAt=now(),dueAt=issuedAt+LOAN_SECONDS;
+    loans.push({studentId:v.sid,bookId:v.bid,issuedAt,dueAt,renewals:0});
+    if(h)removeHold(b,v.sid);else b.available--;               /* held copy becomes the loan; shelf count unchanged */
+    audit("ISSUE",`book=${v.bid} student=${v.sid} due=${dueAt}${h?" (from hold)":""}`);
+    await commit();say(`Issued "${b.title}" to ${s.name}. Due ${fmtDate(dueAt)}.`,"ok");
+  }});
+}
+async function returnBook(){
+  if(!require(ROLE_STAFF))return;
+  await form({title:"Return book",submit:"Return",fields:[{k:"sid",label:"Student ID returning the book",type:"int"},{k:"bid",label:"Book ID",type:"int"}],run:async v=>{
+    const b=findBook(v.bid),li=findLoanIndex(v.sid,v.bid);
+    if(!b||li<0){say("No matching active loan.","err");return}
+    const days=overdueDays(loans[li].dueAt,now());
+    loans.splice(li,1);
+    audit("RETURN",`book=${v.bid} student=${v.sid} overdueDays=${days}`);
+    say("Book returned.","ok");
+    if(days>0)say(`OVERDUE by ${days} day(s). Fine due: ${days*CFG.FINE_PER_DAY}.`,"warn");
+    releaseCopy(b);await commit();
+  }});
+}
+async function reserveBook(){
+  if(!requireLogin())return;
+  await form({title:"Reserve a book",submit:"Reserve",fields:[...targetFields(),{k:"bid",label:"Book ID",type:"int"}],run:async v=>{
+    const sid=targetSid(v),s=findStudent(sid),b=findBook(v.bid);
+    if(!s||!b){say("Student or book not found.","err");return}
+    if(findLoanIndex(sid,v.bid)>=0){say("This student already has this book on loan.","err");return}
+    if(findHold(b,sid)){say("This student already has a reservation for this book.","err");return}
+    if(b.available>0){say("A copy is on the shelf. Ask staff to issue it instead.","err");return}
+    enqueueHold(b,sid,0,now(),0,0);
+    let pos=0;for(const p of b.queue)if(!p.ready){pos++;if(p.studentId===sid)break}
+    audit("RESERVE",`book=${v.bid} student=${sid}`);await commit();
+    say(`Reserved "${b.title}" for ${s.name}. Queue position: ${pos}.`,"ok");
+  }});
+}
+async function cancelReservation(){
+  if(!requireLogin())return;
+  await form({title:"Cancel a reservation or hold",submit:"Cancel reservation",cancel:"Back",fields:[...targetFields(),{k:"bid",label:"Book ID",type:"int"}],run:async v=>{
+    const sid=targetSid(v),b=findBook(v.bid),h=b?findHold(b,sid):null;
+    if(!h){say("No matching reservation.","err");return}
+    const wasReady=h.ready;removeHold(b,sid);
+    audit("CANCEL_HOLD",`book=${v.bid} student=${sid} wasReady=${wasReady}`);
+    say("Reservation cancelled.","ok");
+    if(wasReady)releaseCopy(b);                                 /* pass the set-aside copy on */
+    await commit();
+  }});
+}
+async function renewLoan(){
+  if(!requireLogin())return;
+  await form({title:"Renew a loan",submit:"Renew",fields:[...targetFields(),{k:"bid",label:"Book ID",type:"int"}],run:async v=>{
+    const sid=targetSid(v),b=findBook(v.bid),li=findLoanIndex(sid,v.bid);
+    if(!b||li<0){say("No matching loan.","err");return}
+    if(now()>loans[li].dueAt){say("Overdue loans cannot be renewed. Please return the book.","err");return}
+    if(loans[li].renewals>=CFG.MAX_RENEWALS){say(`Renewal limit (${CFG.MAX_RENEWALS}) reached.`,"err");return}
+    if(countWaiting(b)>0){say("Cannot renew: other students are waiting for this book.","err");return}
+    loans[li].dueAt+=LOAN_SECONDS;loans[li].renewals++;
+    audit("RENEW",`book=${v.bid} student=${sid}`);await commit();
+    say(`Renewed. New due date: ${fmtDate(loans[li].dueAt)}.`,"ok");
+  }});
+}
+
+/* ---------- Views ---------- */
+const T=(heads,rows)=>`<div class="table-responsive"><table class="table align-middle mb-0 ${UI.striped?"table-striped":""}"><thead><tr>${heads.map(h=>`<th>${h}</th>`).join("")}</tr></thead><tbody>${rows.join("")}</tbody></table></div>`;
+const shelf=b=>`<span class="badge ${b.available?"text-bg-primary":"text-bg-dark"}">${b.available} / ${b.total}</span>`;
+const pill=(t,c)=>`<span class="badge text-bg-${c} me-1">${esc(t)}</span>`;
+const setView=(title,html)=>{VIEW={title,html}};
+function displayBooks(){
+  if(!books.length){say("No books have been added yet.","warn");return}
+  setView("Books",T(["ID","Title","Author","Total","On shelf","Waiting"],books.map(b=>`<tr><td class="mono">${b.id}</td><td class="fw-semibold">${esc(b.title)}</td><td>${esc(b.author)}</td><td>${b.total}</td><td>${shelf(b)}</td><td>${countWaiting(b)}</td></tr>`)));
+}
+async function searchBooks(){
+  await form({title:"Search books",submit:"Search",fields:[{k:"q",label:"Search (title, author or book ID)",type:"text"}],run:async v=>{
+    const q=readTextVal(v.q,CFG.TITLE_LEN);if(q===null)return;
+    const asId=/^\s*[+-]?\d+$/.test(q)?parseInt(q,10):null,lq=q.toLowerCase();
+    const hits=books.filter(b=>b.id===asId||b.title.toLowerCase().includes(lq)||b.author.toLowerCase().includes(lq));
+    if(!hits.length){say("No matches.","warn");setView(`Search: ${q}`,'<p class="text-body-secondary mb-0">No matches.</p>');return}
+    setView(`Search: ${q}`,T(["ID","Title","Author","On shelf"],hits.map(b=>`<tr><td class="mono">${b.id}</td><td class="fw-semibold">${esc(b.title)}</td><td>${esc(b.author)}</td><td>${shelf(b)}</td></tr>`)));
+  }});
+}
+async function viewWaitingList(){
+  if(!require(ROLE_STAFF))return;
+  await form({title:"View a book's queue",submit:"Show queue",fields:[{k:"bid",label:"Book ID",type:"int"}],run:async v=>{
+    const b=findBook(v.bid);if(!b){say("Book not found.","err");return}
+    let pos=0;
+    const rows=b.queue.map(p=>{const s=findStudent(p.studentId);
+      return `<tr><td>${p.ready?pill("READY","success"):pill("#"+(++pos),"secondary")}</td><td class="mono">${p.studentId}</td><td>${esc(s?s.name:"?")}</td><td>${p.ready?fmtDate(p.expiresAt):"-"}</td></tr>`});
+    setView(`Queue for "${b.title}" (ID ${b.id})`,b.queue.length?T(["Status","Student ID","Name","Expires"],rows):'<p class="text-body-secondary mb-0">Queue is empty.</p>');
+  }});
+}
+function displayLoans(){
+  if(!require(ROLE_STAFF))return;
+  if(!loans.length){say("No books are currently issued.","warn");return}
+  const t=now();
+  setView("Issued books and overdue",T(["Student","Name","Book","Title","Due","Status"],loans.map(l=>{
+    const s=findStudent(l.studentId),b=findBook(l.bookId),od=overdueDays(l.dueAt,t);
+    return `<tr><td class="mono">${l.studentId}</td><td>${esc(s?s.name:"?")}</td><td class="mono">${l.bookId}</td><td>${esc(b?b.title:"?")}</td><td>${fmtDate(l.dueAt)}</td>
+      <td>${od>0?`<span class="text-danger fw-semibold">OVERDUE ${od} day(s), fine ${od*CFG.FINE_PER_DAY}</span>`:"ok"}</td></tr>`})));
+}
+function displayStudents(){
+  if(!require(ROLE_STAFF))return;
+  if(!students.length){say("No students registered.","warn");return}
+  setView("Students",T(["Student ID","Name"],students.map(s=>`<tr><td class="mono">${s.id}</td><td>${esc(s.name)}</td></tr>`)));
+}
+function myAccount(){
+  if(!require(ROLE_STUDENT))return;
+  const t=now();
+  const lr=loans.filter(l=>l.studentId===userId).map(l=>{const b=findBook(l.bookId),od=overdueDays(l.dueAt,t);
+    return `<tr><td class="mono">${l.bookId}</td><td>${esc(b?b.title:"?")}</td><td>${fmtDate(l.dueAt)}</td><td>${od>0?`<span class="text-danger fw-semibold">OVERDUE ${od} day(s), fine ${od*CFG.FINE_PER_DAY}</span>`:"ok"}</td></tr>`});
+  const hr=[];
+  for(const b of books){const h=findHold(b,userId);if(!h)continue;let pos=0;
+    if(!h.ready)for(const p of b.queue){if(!p.ready)pos++;if(p===h)break}
+    hr.push(`<tr><td class="mono">${b.id}</td><td>${esc(b.title)}</td><td>${h.ready?`<span class="text-success fw-semibold">READY - collect by ${fmtDate(h.expiresAt)}</span>`:`waiting, position ${pos}`}</td></tr>`)}
+  setView("My loans and reservations",`<h3 class="h6">Your loans</h3>${lr.length?T(["Book","Title","Due","Status"],lr):'<p class="text-body-secondary">(none)</p>'}
+    <h3 class="h6 mt-4">Your reservations</h3>${hr.length?T(["Book","Title","Status"],hr):'<p class="text-body-secondary mb-0">(none)</p>'}`);
+}
+
+/* ---------- Staff administration ---------- */
+async function addBook(){
+  if(!require(ROLE_STAFF))return;
+  await form({title:"Add book",submit:"Add book",fields:[{k:"title",label:"Title",type:"text"},{k:"author",label:"Author",type:"text"},{k:"copies",label:"Number of copies",type:"int"}],run:async v=>{
+    const title=readTextVal(v.title,CFG.TITLE_LEN);if(title===null)return;
+    const author=readTextVal(v.author,CFG.AUTHOR_LEN);if(author===null)return;
+    if(v.copies<1||v.copies>CFG.MAX_COPIES){say(`Copies must be between 1 and ${CFG.MAX_COPIES}.`,"err");return}
+    let id=101;for(const b of books)if(b.id>=id)id=b.id+1;
+    books.push({id,title,author,total:v.copies,available:v.copies,queue:[]});
+    audit("ADD_BOOK",`id=${id} copies=${v.copies}`);await commit();say(`Book added with ID ${id}.`,"ok");
+  }});
+}
+async function registerStudent(){
+  if(!require(ROLE_STAFF))return;
+  await form({title:"Register student",submit:"Register",fields:[{k:"name",label:"Student name",type:"text"},...pwFields("Temporary password for the student",CFG.MIN_STUDENT_SECRET)],run:async v=>{
+    const name=readTextVal(v.name,CFG.NAME_LEN);if(name===null)return;
+    const e=newSecretError(v.p1,v.p2,CFG.MIN_STUDENT_SECRET);if(e)return e;
+    const id=await createAccountWithSecret(students,1001,name,v.p1,1);
+    audit("REGISTER_STUDENT","id="+id);await commit();
+    say(`Student registered with ID ${id}. They must change the password at first login.`,"ok");
+  }});
+}
+async function resetStudentPassword(){
+  if(!require(ROLE_STAFF))return;
+  await form({title:"Reset student password",submit:"Reset",fields:[{k:"id",label:"Student ID",type:"int"},...pwFields("Temporary password",CFG.MIN_STUDENT_SECRET)],run:async v=>{
+    const a=findStudent(v.id);if(!a){say("Student not found.","err");return}
+    const e=newSecretError(v.p1,v.p2,CFG.MIN_STUDENT_SECRET);if(e)return e;
+    await setSecret(a,v.p1);a.mustChange=1;a.failed=0;a.lockedUntil=0;
+    audit("RESET_PASSWORD","student="+v.id);await commit();say("Password reset. The student must change it at next login.","ok");
+  }});
+}
+async function addStaff(){
+  if(!require(ROLE_STAFF))return;
+  await form({title:"Add staff account",submit:"Create account",fields:[{k:"name",label:"New staff member name",type:"text"},...pwFields("Temporary password",CFG.MIN_STAFF_SECRET)],run:async v=>{
+    const name=readTextVal(v.name,CFG.NAME_LEN);if(name===null)return;
+    const e=newSecretError(v.p1,v.p2,CFG.MIN_STAFF_SECRET);if(e)return e;
+    const id=await createAccountWithSecret(staff,1,name,v.p1,1);
+    audit("ADD_STAFF","id="+id);await commit();say(`Staff account created with ID ${id} (password change required at first login).`,"ok");
+  }});
+}
+async function regenerateRecoveryCode(){
+  if(!require(ROLE_STAFF))return;
+  const a=currentAccount();if(!a)return;let go=false;
+  await form({title:"Regenerate my recovery code",submit:"Continue",intro:'<p class="small text-body-secondary">The old code stops working immediately.</p>',
+    fields:[{k:"cur",label:"Current password (to confirm it is you)",type:"password"}],run:async v=>{
+      let cur=v.cur;if(blen(cur)>CFG.SECRET_MAX-1){say("Input too long.","err");cur=""}
+      if(!(await verifySecret(a,cur))){audit("RECOVERY_REGEN_FAIL","wrong password");say("Current password is incorrect.","err");return}
+      go=true;
+    }});
+  if(go)await issueRecoveryCode(a);
+}
+async function resetStaffPassword(){
+  if(!require(ROLE_STAFF))return;
+  await form({title:"Reset another staff member's password",submit:"Reset",fields:[{k:"id",label:"Staff ID to reset",type:"int"},...pwFields("Temporary password",CFG.MIN_STAFF_SECRET)],run:async v=>{
+    if(v.id===userId){say('Use "Change my password" for your own account.',"err");return}
+    const a=findAcc(staff,v.id);if(!a){say("Staff member not found.","err");return}
+    const e=newSecretError(v.p1,v.p2,CFG.MIN_STAFF_SECRET);if(e)return e;
+    await setSecret(a,v.p1);a.mustChange=1;a.failed=0;a.lockedUntil=0;
+    audit("RESET_STAFF_PASSWORD","staff="+v.id);await commit();say("Password reset. They must change it at next login.","ok");
+  }});
+}
+async function loadDemoData(){
+  if(!require(ROLE_STAFF))return;
+  if(books.length||students.length){say("Demo data can only be loaded into an empty catalogue.","err");return}
+  await form({title:"Load demo data",submit:"Load",fields:pwFields("Temporary password for the 3 demo students",CFG.MIN_STUDENT_SECRET),run:async v=>{
+    const e=newSecretError(v.p1,v.p2,CFG.MIN_STUDENT_SECRET);if(e)return e;
+    for(const n of["Aarav","Diya","Kabir"])await createAccountWithSecret(students,1001,n,v.p1,1);
+    books.push({id:101,title:"Data Structures in C",author:"A. Author",total:2,available:2,queue:[]},{id:102,title:"Programming in C",author:"B. Author",total:1,available:1,queue:[]});
+    audit("DEMO_DATA","loaded");await commit();
+    say("Demo data loaded: students 1001-1003, books 101-102. Issue both copies of 101, then reserve it.","ok");
+  }});
+}
+async function firstRunSetup(){
+  if(staff.length>0)return;
+  say("First run: no staff account exists yet. Create the first one.","warn");
+  let made=null;
+  await form({title:"First run: create the first staff account",lock:true,submit:"Create staff account",
+    intro:'<p class="small text-body-secondary">No staff account exists yet. Create the first one. Your password needs at least 10 characters. You will then receive a one-time recovery code to write down.</p>',
+    fields:[{k:"name",label:"Staff name",type:"text"},...pwFields("Choose a staff password",CFG.MIN_STAFF_SECRET)],run:async v=>{
+      const name=readTextVal(v.name,CFG.NAME_LEN);if(name===null)return "Staff name is required (printable text).";
+      const e=newSecretError(v.p1,v.p2,CFG.MIN_STAFF_SECRET);if(e)return e;
+      const id=await createAccountWithSecret(staff,1,name,v.p1,0);
+      audit("FIRST_STAFF","id="+id);await commit();say(`Staff account created. Your staff ID is ${id}.`,"ok");made=findAcc(staff,id);
+    }});
+  if(made)await issueRecoveryCode(made);
+}
+
+/* ---------- Menus (same numbers, labels and order as the C program) ---------- */
+const logoutItem=async()=>{audit("LOGOUT","user");logoutNow();say("Logged out.","info")};
+const MENUS={
+  [ROLE_NONE]:{title:"MAIN MENU",items:[[1,"Browse books",displayBooks],[2,"Search books",searchBooks],[3,"Student login",()=>login(ROLE_STUDENT)],[4,"Staff login",()=>login(ROLE_STAFF)],
+    [5,"Forgot staff password (recovery code)",recoverStaffPassword],[0,"Exit",()=>{say("Goodbye.","info");exitProgram(0)}]]},
+  [ROLE_STUDENT]:{title:"STUDENT MENU",items:[[1,"Browse books",displayBooks],[2,"Search books",searchBooks],[3,"Reserve a book",reserveBook],[4,"Cancel my reservation",cancelReservation],
+    [5,"My loans and reservations",myAccount],[6,"Renew a loan",renewLoan],[7,"Change password",changeOwnPassword],[0,"Log out",logoutItem]]},
+  [ROLE_STAFF]:{title:"STAFF MENU",items:[[1,"Browse books",displayBooks],[2,"Search books",searchBooks],[3,"Issue book / hand over held copy",issueBook],[4,"Return book",returnBook],
+    [5,"Reserve for a student",reserveBook],[6,"Cancel a reservation or hold",cancelReservation],[7,"View a book's queue",viewWaitingList],[8,"Issued books and overdue",displayLoans],
+    [9,"Add book",addBook],[10,"Register student",registerStudent],[11,"Reset student password",resetStudentPassword],[12,"List students",displayStudents],[13,"Add staff account",addStaff],
+    [14,"Change my password",changeOwnPassword],[15,"Load demo data",loadDemoData],[16,"Regenerate my recovery code",regenerateRecoveryCode],[17,"Reset another staff member's password",resetStaffPassword],[0,"Log out",logoutItem]]}
+};
+
+/* readChoice(): parse, processExpiry, THEN the idle-timeout check, THEN refresh lastActive */
+async function readChoice(raw){
+  if(!(/^\s*[+-]?\d+\s*$/.test(raw)&&blen(raw)<=63&&parseInt(raw,10)>=0&&parseInt(raw,10)<=INT_MAX)){say("Invalid input. Please enter a non-negative whole number.","err");return null}
+  const c=parseInt(raw,10);
+  await processExpiry();
+  const t=realNow();
+  if(role!==ROLE_NONE&&t-lastActive>CFG.SESSION_TIMEOUT){
+    say("Session expired due to inactivity. Please log in again.","warn");audit("LOGOUT","idle timeout");logoutNow();return -1;
+  }
+  lastActive=t;return c;
+}
+async function choose(raw){
+  if(busy||stopped)return;busy=true;document.body.classList.add("busy");
+  try{
+    const c=await readChoice(raw);
+    if(c!==null&&c!==-1){
+      const it=MENUS[role].items.find(i=>i[0]===c);
+      if(!it)say("Invalid choice.","err");else await it[2]();
+    }
+  }catch(e){console.error(e);say("Unexpected error: "+e.message,"err")}
+  finally{
+    busy=false;document.body.classList.remove("busy");
+    if(!stopped){await processExpiry();render()}               /* top of the main loop */
+  }
+}
+
+/* ---------- Rendering ---------- */
+function render(){
+  if(stopped)return;
+  const m=MENUS[role],a=role?currentAccount():null;
+  $("menuTitle").textContent=m.title;
+  $("menuList").innerHTML=m.items.map(([n,l])=>`<button type="button" class="menu-item ${n===0?"zero":""}" data-n="${n}"><span class="num">${n}</span><span>${esc(l)}</span></button>`).join("");
+  $("who").textContent=a?`${role===ROLE_STAFF?"Staff":"Student"}: ${a.name} (${userId})`:"Not logged in";
+  $("meter").classList.toggle("d-none",!role);$("dataBtn").classList.toggle("d-none",role!==ROLE_STAFF);
+  tickMeter();
+  $("panel").innerHTML=VIEW?`<h2 class="h5 mb-3">${esc(VIEW.title)}</h2>${VIEW.html}`:welcome();
+  renderFeed();
+}
+function welcome(){
+  const copies=books.reduce((n,b)=>n+b.available,0);
+  return `<h2 class="h4 mb-2">LIBRARY ISSUE &amp; RESERVATION SYSTEM</h2>
+   <p class="text-body-secondary">Pick a numbered option from the menu, or type its number into <span class="mono">Enter choice:</span> and press Enter. Every choice runs the same steps as the C program: expired holds are processed, the idle timeout is checked, then the action runs.</p>
+   <div class="row g-3 mt-1">
+    <div class="col-sm-4"><div class="p-3 rounded border"><div class="display-font fs-3">${books.length}</div><div class="small text-body-secondary">titles in the catalogue</div></div></div>
+    <div class="col-sm-4"><div class="p-3 rounded border"><div class="display-font fs-3">${copies}</div><div class="small text-body-secondary">copies on the shelf</div></div></div>
+    <div class="col-sm-4"><div class="p-3 rounded border"><div class="display-font fs-3">${CFG.SESSION_TIMEOUT/60} min</div><div class="small text-body-secondary">idle timeout (checked at your next choice)</div></div></div>
+   </div>
+   <p class="small text-body-secondary mt-3 mb-0">Rules: ${Math.round(LOAN_SECONDS/86400)}-day loans, ${CFG.MAX_LOANS_PER_STUDENT} loans per student, ${CFG.MAX_RENEWALS} renewals (blocked when others wait), holds kept ${Math.round(HOLD_SECONDS/86400)} days, fine ${CFG.FINE_PER_DAY} per overdue day.</p>`;
+}
+function tickMeter(){
+  const m=$("meter");if(!role){return}
+  const left=Math.max(0,1-(realNow()-lastActive)/CFG.SESSION_TIMEOUT);
+  m.firstElementChild.style.width=(left*100)+"%";m.classList.toggle("low",left<.4&&left>=.15);m.classList.toggle("crit",left<.15);
+}
+setInterval(async()=>{
+  if(stopped)return;tickMeter();
+  if(UI.enforce&&role&&!busy&&realNow()-lastActive>CFG.SESSION_TIMEOUT){
+    say("Session expired due to inactivity. Please log in again.","warn");audit("LOGOUT","idle timeout");logoutNow();render();
+  }
+},1000);
+
+/* ---------- Boot sequence = main() ---------- */
+function showEnd(title,sub,steps,actions){
+  const B=$("boot");B.hidden=false;$("bootTitle").textContent=title;$("bootSub").textContent=sub||"";
+  $("bootSteps").innerHTML=steps||"";$("bootActions").innerHTML=actions||'<button class="btn btn-primary" data-boot="reload">Start again</button>';
+}
+async function boot(){
+  const L=[];const draw=(sub,act)=>showEnd("LIBRARY ISSUE & RESERVATION SYSTEM",sub,L.map(([c,t])=>`<li class="boot-${c}">${esc(t)}</li>`).join(""),act||" ");
+  const step=async t=>{L.push(["run",t]);draw("Starting up");if(UI.motion)await sleep(150);return{ok:m=>{L[L.length-1]=["ok",m||t];draw("Starting up")},fail:m=>{L[L.length-1]=["fail",m]}}};
+  /* 0. sanity */
+  if(typeof bootstrap==="undefined"){L.push(["fail","Bootstrap could not be loaded from the CDN. Check your internet connection, or point the two Bootstrap links at local copies."]);draw("Cannot start",'<button class="btn btn-primary" data-boot="reload">Retry</button>');return}
+  if(!window.crypto||!crypto.subtle){L.push(["fail","This page needs a secure context (https, localhost or a local file) for password hashing."]);draw("Cannot start");return}
+  /* 1. ensureDataDir */
+  let s=await step("Checking data directory (data/)");
+  if(!storageOk()){
+    s.fail("Cannot create data directory: browser storage is unavailable.");
+    draw("Startup failed",'<button class="btn btn-primary" data-boot="memory">Continue in memory-only mode (nothing is saved)</button><button class="btn btn-outline-secondary" data-boot="reload">Retry</button>');
+    return;
+  }
+  s.ok("Data directory ready (data/)");
+  await bootRest(step,L,draw);
+}
+async function bootRest(step,L,draw){
+  /* 2. acquireLock */
+  let s=await step("Acquiring single-instance lock (data/.lock)");
+  if(!acquireLock()){s.fail("Another instance is already running (or the data directory is not writable).");draw("Startup failed",'<button class="btn btn-primary" data-boot="reload">Retry</button>');return}
+  s.ok("Lock acquired");
+  /* 3. loadAll */
+  s=await step("Loading data (data/library.dat): checksum, version, structure, consistency");
+  const r=await loadAll();
+  if(!r.ok){
+    s.fail(r.err);L.push(["fail",`Refusing to start so the existing data is not overwritten. Restore from backup or inspect data/library.dat.`]);
+    releaseLock();draw("Startup failed",'<button class="btn btn-primary" data-boot="restore">Restore from a backup file…</button><button class="btn btn-outline-secondary" data-boot="download">Download the damaged file</button><button class="btn btn-outline-secondary" data-boot="reload">Retry</button>');return;
+  }
+  s.ok(books.length||staff.length||students.length?`Data loaded: ${books.length} book(s), ${students.length} student(s), ${staff.length} staff, ${loans.length} loan(s)`:"No data file yet: fresh start");
+  /* 4. banner, first run, main loop */
+  await sleep(UI.motion?250:0);$("boot").hidden=true;
+  say("LIBRARY ISSUE & RESERVATION SYSTEM","info");
+  await processExpiry();render();
+  await firstRunSetup();
+  await processExpiry();render();
+}
+document.addEventListener("click",async e=>{
+  const b=e.target.closest("[data-boot]");if(!b)return;
+  const a=b.dataset.boot;
+  if(a==="reload")location.reload();
+  if(a==="memory"){mem=new Map();const L=[["ok","Running in memory-only mode: nothing will be saved"]];
+    const step=async t=>{L.push(["run",t]);showEnd("LIBRARY ISSUE & RESERVATION SYSTEM","Starting up",L.map(([c,t])=>`<li class="boot-${c}">${esc(t)}</li>`).join(""),"");return{ok:m=>{L[L.length-1]=["ok",m||t]},fail:m=>{L[L.length-1]=["fail",m]}}};
+    await bootRest(step,L,(sub,act)=>showEnd("LIBRARY ISSUE & RESERVATION SYSTEM",sub,L.map(([c,t])=>`<li class="boot-${c}">${esc(t)}</li>`).join(""),act||" "))}
+  if(a==="restore")$("restoreFile").click();
+  if(a==="download")download("library.dat.damaged.json",fs.read("library.dat")||"");
+});
+function download(name,text){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([text],{type:"application/json"}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}
+$("restoreFile").addEventListener("change",async e=>{
+  const f=e.target.files[0];e.target.value="";if(!f)return;
+  const text=await f.text(),r=await parseData(text);
+  let err=r.err;
+  if(!err){const keep=[books,loans,students,staff];({books,loans,students,staff}=r.state);err=validateLoaded();[books,loans,students,staff]=keep}
+  if(err){alert("That file was not restored.\n\n"+err);return}
+  if(!confirm("Replace the current data with this backup? This cannot be undone."))return;
+  fs.write("library.dat",text);location.reload();
+});
+
+/* ---------- Event wiring ---------- */
+$("menuList").addEventListener("click",e=>{const b=e.target.closest("[data-n]");if(b)choose(b.dataset.n)});
+$("choiceForm").addEventListener("submit",e=>{e.preventDefault();const i=$("choice");const v=i.value;i.value="";choose(v)});
+$("clearFeed").addEventListener("click",()=>{FEED=[];renderFeed()});
+$("selfTestBtn").addEventListener("click",async()=>{const r=await selfTest();r.out.forEach(l=>say(l,r.bad?"err":"ok"))});
+
+/* ---------- Data folder panel (staff): the data/ directory ---------- */
+$("dataPanel").addEventListener("show.bs.offcanvas",()=>dataPanel());
+function dataPanel(viewLog){
+  if(role!==ROLE_STAFF){$("dataBody").innerHTML='<p class="text-body-secondary">Staff login required.</p>';return}
+  const row=(n,note)=>{const sz=fs.size(n);return `<tr><td class="mono">${n}</td><td>${sz==null?'<span class="text-body-secondary">absent</span>':(sz/1024).toFixed(1)+" KB"}</td><td class="small text-body-secondary">${note}</td></tr>`};
+  const log=fs.read("audit.log")||"";
+  $("dataBody").innerHTML=`<table class="table table-sm align-middle"><thead><tr><th>File</th><th>Size</th><th></th></tr></thead><tbody>
+   ${row("library.dat","versioned, checksummed, written atomically")}${row("library.dat.tmp","exists only while saving")}${row("audit.log",log?log.trim().split("\n").length+" line(s)":"no events yet")}${row(".lock","single-instance lock")}</tbody></table>
+   <div class="d-grid gap-2 mb-3"><button class="btn btn-outline-primary" data-df="log">${viewLog?"Refresh":"View"} audit.log</button><button class="btn btn-outline-primary" data-df="dllog">Download audit.log</button>
+   <button class="btn btn-outline-primary" data-df="backup">Download backup of library.dat</button><button class="btn btn-outline-primary" data-df="restore">Restore from a backup file…</button></div>
+   ${viewLog?`<pre class="log">${esc(log||"(empty)")}</pre>`:""}
+   <p class="small text-body-secondary mb-0">Time controls and loan/hold lengths (the equivalent of compile-time options) are in <b>Customize</b>.</p>`;
+}
+$("dataBody").addEventListener("click",e=>{
+  const b=e.target.closest("[data-df]");if(!b)return;
+  if(!require(ROLE_STAFF))return;
+  const a=b.dataset.df;
+  if(a==="log")dataPanel(true);
+  if(a==="dllog")download("audit.log",fs.read("audit.log")||"");
+  if(a==="backup"){audit("EXPORT","backup downloaded");download("library-backup.json",fs.read("library.dat")||"")}
+  if(a==="restore")$("restoreFile").click();
+});
+
+/* ---------- Customize panel ---------- */
+function buildCustomizer(){
+  const sel=(k,opts)=>`<select class="form-select form-select-sm" data-k="${k}">${opts.map(([v,l])=>`<option value="${v}" ${String(UI[k])===String(v)?"selected":""}>${l}</option>`).join("")}</select>`;
+  $("themeBody").innerHTML=`
+   <h3 class="h6">Colour</h3>
+   <div class="d-flex flex-wrap gap-2 mb-2">${PRESETS.map(([n,c])=>`<button type="button" class="btn swatch ${UI.accent===c?"on":""}" style="background:${c}" data-preset="${c}" title="${n}" aria-label="${n}"></button>`).join("")}</div>
+   <input type="color" class="form-control form-control-color mb-3" data-k="accent" value="${UI.accent}" aria-label="Custom accent colour">
+   <div class="mb-3"><label class="form-label small">Mode</label>${sel("mode",[["auto","Match my device"],["light","Light"],["dark","Dark"]])}</div>
+   <div class="mb-3"><label class="form-label small">Typography</label>${sel("font",[["classic","Classic: serif headings, sans body"],["sans","Modern: all sans-serif"],["mono","Terminal: all monospace"]])}</div>
+   <div class="mb-3"><label class="form-label small">Text size: ${UI.scale}%</label><input type="range" class="form-range" min="85" max="125" step="5" data-k="scale" value="${UI.scale}"></div>
+   <div class="mb-3"><label class="form-label small">Corner roundness</label><input type="range" class="form-range" min="0" max="1.5" step=".05" data-k="radius" value="${UI.radius}"></div>
+   <div class="row g-2 mb-3"><div class="col">${`<label class="form-label small">Density</label>`+sel("density",[["comfortable","Comfortable"],["compact","Compact"]])}</div>
+     <div class="col"><label class="form-label small">Top bar</label>${sel("nav",[["solid","Solid"],["glass","Glass (sticky)"],["light","Light"]])}</div></div>
+   <div class="row g-2 mb-3"><div class="col"><label class="form-label small">Menu layout</label>${sel("menu",[["list","List"],["grid","Two columns"]])}</div></div>
+   <div class="form-check form-switch"><input class="form-check-input" type="checkbox" id="cStripe" data-k="striped" ${UI.striped?"checked":""}><label class="form-check-label" for="cStripe">Striped tables</label></div>
+   <div class="form-check form-switch"><input class="form-check-input" type="checkbox" id="cMotion" data-k="motion" ${UI.motion?"checked":""}><label class="form-check-label" for="cMotion">Animations and boot delay</label></div>
+   <div class="form-check form-switch mb-4"><input class="form-check-input" type="checkbox" id="cEnf" data-k="enforce" ${UI.enforce?"checked":""}><label class="form-check-label" for="cEnf">Log out the moment the idle timer ends <span class="text-body-secondary small">(the C program checks only at your next choice)</span></label></div>
+   <h3 class="h6">Build options <span class="text-body-secondary fw-normal small">(like -DLOAN_SECONDS / -DHOLD_SECONDS)</span></h3>
+   <div class="row g-2 mb-3"><div class="col"><label class="form-label small">Loan days</label><input type="number" min="1" max="365" class="form-control form-control-sm" data-k="loanDays" value="${UI.loanDays}"></div>
+     <div class="col"><label class="form-label small">Hold days</label><input type="number" min="1" max="30" class="form-control form-control-sm" data-k="holdDays" value="${UI.holdDays}"></div></div>
+   <label class="form-label small">Demo clock: today is <b>${fmtDate(now())}</b> (offset ${UI.clockDays} day${UI.clockDays===1?"":"s"})</label>
+   <div class="d-flex gap-2 mb-4"><button class="btn btn-sm btn-outline-primary" data-clock="1">+1 day</button><button class="btn btn-sm btn-outline-primary" data-clock="7">+7 days</button><button class="btn btn-sm btn-outline-secondary" data-clock="0">Reset</button></div>
+   <button class="btn btn-sm btn-outline-secondary" id="cReset">Reset all customisation</button>`;
+}
+const themeBody=$("themeBody");
+function saveUI(){applyUI();lsSet("libdesk-ui",UI)}
+themeBody.addEventListener("input",e=>{
+  const el=e.target,k=el.dataset.k;if(!k)return;
+  if(el.type==="range"||el.type==="number")UI[k]=Number(el.value);else if(el.type==="checkbox")UI[k]=el.checked;else UI[k]=el.value;
+  saveUI();if(el.type!=="color"&&el.type!=="range"&&el.type!=="number")buildCustomizer();
+  if(["scale","radius","loanDays","holdDays"].includes(k)){const l=el.parentElement.querySelector("label");if(k==="scale"&&l)l.textContent="Text size: "+UI.scale+"%"}
+  if(k!=="scale"&&k!=="radius")render();
+});
+themeBody.addEventListener("click",e=>{
+  const p=e.target.closest("[data-preset]"),c=e.target.closest("[data-clock]");
+  if(p){UI.accent=p.dataset.preset;saveUI();buildCustomizer();render()}
+  if(c){UI.clockDays=c.dataset.clock==="0"?0:UI.clockDays+Number(c.dataset.clock);saveUI();buildCustomizer();
+    busy=true;processExpiry().then(()=>{busy=false;render()})}
+  if(e.target.id==="cReset"){UI=Object.assign({},UIDEF);saveUI();buildCustomizer();render()}
+});
+if(window.matchMedia)matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change",()=>{if(UI.mode==="auto")applyUI()});
+
+/* ---------- Start ---------- */
+applyUI();buildCustomizer();renderFeed();
+if(!globalThis.__TEST){
+  if(location.hash==="#selftest")selfTest().then(r=>r.out.forEach(l=>say(l,r.bad?"err":"ok")));
+  boot();
+}
+</script>
+</body>
+</html>
